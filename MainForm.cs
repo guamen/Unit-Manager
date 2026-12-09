@@ -11,6 +11,10 @@ public partial class MainForm : Form
     private const int PageSize = 25;
 
     private readonly FileSearchService _searchService = new();
+    private readonly FileCopyControl _fileCopy = new();
+    private readonly TabPage _fileCopyTab = new("File Copy") { UseVisualStyleBackColor = true };
+    private readonly UninstallerControl _uninstaller = new();
+    private readonly TabPage _uninstallerTab = new("Uninstaller") { UseVisualStyleBackColor = true };
     private readonly PcDiagnosticControl _diagnostic = new();
     private readonly TabPage _diagnosticTab = new("PC Diagnostics") { UseVisualStyleBackColor = true };
     private readonly NetworkMonitorControl _networkMonitor = new();
@@ -66,10 +70,15 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
+        _fileCopyTab.Controls.Add(_fileCopy);
+        tabMain.TabPages.Insert(1, _fileCopyTab);
+        _uninstallerTab.Controls.Add(_uninstaller);
+        tabMain.TabPages.Insert(2, _uninstallerTab);
         _diagnosticTab.Controls.Add(_diagnostic);
         _networkTab.Controls.Add(_networkMonitor);
         tabMain.TabPages.Add(_diagnosticTab);
         tabMain.TabPages.Add(_networkTab);
+        cmsGrid.Items.Insert(1, new ToolStripMenuItem("Add to File Copy", null, AddSearchResultToFileCopy));
         ApplyWorkspaceAppearance();
         InitializeFilterOptions();
         WireTaskManagerEvents();
@@ -78,6 +87,8 @@ public partial class MainForm : Form
     internal void ShowDiagnosticTab() => tabMain.SelectedTab = _diagnosticTab;
 
     internal void ShowNetworkTab() => tabMain.SelectedTab = _networkTab;
+
+    internal void ShowUninstallerTab() => tabMain.SelectedTab = _uninstallerTab;
 
     private void ApplyWorkspaceAppearance()
     {
@@ -88,6 +99,8 @@ public partial class MainForm : Form
         WorkspaceTheme.Apply(this);
         WorkspaceTheme.StyleNavigation(tabMain);
         WorkspaceTheme.StyleButton(btnSearch, primary: true);
+        _fileCopy.StylePrimaryAction();
+        _uninstaller.StylePrimaryAction();
         _diagnostic.StylePrimaryAction();
         _networkMonitor.StylePrimaryAction();
         ResumeLayout(performLayout: true);
@@ -106,6 +119,26 @@ public partial class MainForm : Form
 
     private async void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason != CloseReason.WindowsShutDown && _uninstaller.PendingWork is { IsCompleted: false } uninstall)
+        {
+            e.Cancel = true;
+            _uninstaller.PrepareToClose();
+            await uninstall;
+            if (!IsDisposed)
+                Close();
+            return;
+        }
+
+        if (_fileCopy.PendingTransfer is { IsCompleted: false } transfer)
+        {
+            e.Cancel = true;
+            _fileCopy.PauseTransfer();
+            await transfer;
+            if (!IsDisposed)
+                Close();
+            return;
+        }
+
         if (_diagnostic.PendingAnalysis is { IsCompleted: false } analysis)
         {
             e.Cancel = true;
@@ -179,11 +212,15 @@ public partial class MainForm : Form
         Activate();
     }
 
-    private void tabMain_SelectedIndexChanged(object? sender, EventArgs e)
+    private async void tabMain_SelectedIndexChanged(object? sender, EventArgs e)
     {
         bool isTaskManager = tabMain.SelectedTab == tabPageTaskManager;
         AcceptButton = tabMain.SelectedTab == tabPageSearch ? btnSearch : null;
         taskManagerControl.SetMonitoringActive(isTaskManager);
+        if (tabMain.SelectedTab == _fileCopyTab)
+            _fileCopy.OnTabActivated();
+        if (tabMain.SelectedTab == _uninstallerTab)
+            await _uninstaller.ActivateTabAsync();
         if (tabMain.SelectedTab == _networkTab)
             _networkMonitor.OnTabActivated();
     }
@@ -732,6 +769,14 @@ public partial class MainForm : Form
         {
             ExploreItem(item);
         }
+    }
+
+    private void AddSearchResultToFileCopy(object? sender, EventArgs e)
+    {
+        if (GetSelectedItem() is not { } item)
+            return;
+        tabMain.SelectedTab = _fileCopyTab;
+        _fileCopy.AddFromFileSearch(item.FullPath);
     }
 
     private void mnuDelete_Click(object? sender, EventArgs e)

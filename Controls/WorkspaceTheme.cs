@@ -117,7 +117,7 @@ internal static class WorkspaceTheme
         tabs.Appearance = TabAppearance.FlatButtons;
         tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
         tabs.SizeMode = TabSizeMode.Fixed;
-        tabs.ItemSize = new Size(172, 36);
+        tabs.ItemSize = new Size(146, 36);
         tabs.DrawItem += (_, e) =>
         {
             if (e.Index < 0 || e.Index >= tabs.TabCount)

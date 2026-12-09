@@ -8,6 +8,7 @@ internal static class Program
 {
     internal const string DiagnosticArgument = "--diagnostic";
     internal const string NetworkArgument = "--network";
+    internal const string UninstallArgument = "--uninstall";
 
     internal static void RestartAsAdministrator(string? startupArgument = null)
     {
@@ -42,6 +43,8 @@ internal static class Program
             else if (args.Any(arg => arg.Equals(NetworkArgument, StringComparison.OrdinalIgnoreCase)
                 || arg.Equals("--red", StringComparison.OrdinalIgnoreCase)))
                 form.ShowNetworkTab();
+            else if (args.Any(arg => arg.Equals(UninstallArgument, StringComparison.OrdinalIgnoreCase)))
+                form.ShowUninstallerTab();
             startup.MainForm = form;
             form.Show();
             splash.Close();
